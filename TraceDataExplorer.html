@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trace Data Explorer — PHIL 200</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; background: #fdfcfb; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+const R   = '#e9171f';
+const RD  = '#c01118';
+const G   = '#fed184';
+const GD  = '#7a5500';
+const BK  = '#000000';
+const SV  = '#b4babc';
+const SL  = '#eef0f1';
+const GRN = '#1a5c1a';
+const GRL = '#e8f5e8';
+
+const SERIF = "'DM Serif Display', Georgia, 'Times New Roman', serif";
+const SANS  = "'Nunito', 'Segoe UI', Arial, sans-serif";
+
+const SCENARIOS = [
+  {
+    id: 'crime',
+    tab: 'The Missing Painting',
+    domain: 'Crime & Forensics',
+    title: 'The Missing Painting',
+    narrative: 'On Monday morning, staff at a small art gallery arrive to find a prized painting gone. The rear window is shattered, the alarm was disarmed with a valid code, and the display case is wiped clean of fingerprints. Three theories emerge: an insider job, a professional outside thief, and the possibility that the painting was simply moved or misplaced during a recent event. After reviewing the evidence, investigators concluded that an insider was most likely responsible, having staged the break-in to deflect suspicion.',
+    iq: 'What happened to the painting?',
+    support: [
+      { id:'S1', text:'A valuable painting was found missing from a small gallery on Monday morning.', type:'TD', ctd:true,
+        expl:"Correct: this is Trace Data (Central). All three rivals (the insider theory, the outside-thief theory, and the misplacement theory) must explain why the painting is missing in order to count as rivals. A theory that doesn't account for the missing painting isn't a rival at all.",
+        wrongExpl:"Not quite: this is Trace Data (Central). All three rivals must explain why the painting is missing in order to count as rivals. That's what makes it Trace Data." },
+      { id:'S2', text:"The gallery's rear window was broken from the outside.", type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains why the window was broken.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains why the window was broken." },
+      { id:'S3', text:'The alarm system had been disabled using the correct access code.', type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains how the alarm was disabled using the correct code.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains how the alarm was disabled with the correct code." },
+
+      { id:'S5', text:'Only three people knew the access code.', type:'NTD', ctd:false,
+        expl:"Correct: this is Non-Trace Data. None of the rivals would be expected to explain why only three people knew the access code, which is not the sort of thing that gets explained in this argument.",
+        wrongExpl:"Not quite: this is Non-Trace Data. None of the rivals would be expected to explain why only three people knew the access code, which is not the sort of thing that gets explained in this argument." },
+      { id:'S6', text:'The painting had been featured in a local news article the week before it went missing.', type:'NTD', ctd:false,
+        expl:"Correct: this is Non-Trace Data. None of the rivals would be expected to explain why a newspaper article was written about the painting, which is not the sort of thing that gets explained in this argument.",
+        wrongExpl:"Not quite: this is Non-Trace Data. None of the rivals would be expected to explain why the article was written, which is not the sort of thing that gets explained in this argument." },
+    ],
+    rivals: [
+      { id:'C1', text:'An insider stole it, staging the break-in to deflect suspicion.', best:true,
+        analysis:"Explains all three trace items. The staged break-in (S2) and insider use of the code (S3) fit naturally. This rival handles the evidence most easily." },
+      { id:'C2', text:'A professional thief from outside broke in and stole it.', best:false,
+        analysis:"Can explain the broken window (S2) and missing painting (S1), but faces a serious hurdle with S3: how did an outsider obtain the correct access code?" },
+      { id:'C3', text:'The painting was moved or misplaced during a recent gallery event, renovation, or cleanup.', best:false,
+        analysis:"Faces the steepest hurdles. Why would a misplacement produce a broken window (S2) and a disabled alarm (S3)? This rival struggles to account for most of the physical evidence." },
+    ],
+  },
+  {
+    id: 'medical',
+    tab: 'The Morning Collapse',
+    domain: 'Medical & Diagnostic',
+    title: 'The Morning Collapse',
+    narrative: "A 45-year-old man collapses suddenly while out for his usual morning jog. Over the past month he had mentioned chest tightness, and his heart rate had been running high for weeks. His doctors know he recently started a demanding new job, that his father died of a heart attack at 50, and that he himself had no prior cardiac history. Three explanations are on the table. After reviewing the evidence, doctors concluded that he most likely suffered a cardiac event, as the sustained symptoms pointed away from dehydration or stress.",
+    iq: 'Why did the man collapse?',
+    support: [
+      { id:'S1', text:'A 45-year-old man collapsed while jogging one morning.', type:'TD', ctd:true,
+        expl:"Correct: this is Trace Data (Central). All three rivals must explain why the man collapsed in order to count as rivals. A theory that doesn't address the collapse isn't a rival at all.",
+        wrongExpl:"Not quite: this is Trace Data (Central). All three rivals must explain the collapse in order to count as rivals. That's what makes it Trace Data." },
+      { id:'S2', text:'He had complained of occasional chest tightness over the past month.', type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains the recurring chest tightness.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains the chest tightness." },
+      { id:'S3', text:'His resting heart rate had been abnormally elevated for several weeks.', type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains why his resting heart rate was persistently elevated.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains the elevated resting heart rate." },
+      { id:'S4', text:'He had recently started a high-stress job.', type:'NTD', ctd:false,
+        expl:"Correct: this is Non-Trace Data. None of the rivals would be expected to explain why he took a stressful job, which is not the sort of thing that gets explained in this argument.",
+        wrongExpl:"Not quite: this is Non-Trace Data. None of the rivals would be expected to explain why he started a stressful job, which is not the sort of thing that gets explained in this argument." },
+      { id:'S5', text:'His father died of a heart attack at age 50.', type:'NTD', ctd:false,
+        expl:"Correct: this is Non-Trace Data. None of the rivals would explain why his father had a heart attack, which is not the sort of thing that gets explained in this argument.",
+        wrongExpl:"Not quite: this is Non-Trace Data. None of the rivals would explain why his father had a heart attack, which is not the sort of thing that gets explained in this argument." },
+      { id:'S6', text:'He was a non-smoker with no prior cardiac diagnoses.', type:'NTD', ctd:false,
+        expl:"Correct: this is Non-Trace Data. None of the rivals would be expected to explain his smoking history or the absence of prior diagnoses, which is not the sort of thing that gets explained in this argument.",
+        wrongExpl:"Not quite: this is Non-Trace Data. None of the rivals would be expected to explain his health history, which is not the sort of thing that gets explained in this argument." },
+    ],
+    rivals: [
+      { id:'C1', text:'He suffered a cardiac event, such as a heart attack or dangerous arrhythmia.', best:true,
+        analysis:"Explains all three trace items most directly. Chest tightness (S2) and elevated resting heart rate (S3) are classic warning signs of cardiac trouble. His family history (S5) and prior health record (S6) are Non-Trace Data: context, not traces." },
+      { id:'C2', text:'He experienced severe dehydration or heat exhaustion.', best:false,
+        analysis:"Can explain the collapse (S1) but faces hurdles with S2 and S3. Chest tightness and a persistently elevated resting heart rate over several weeks are not typical symptoms of dehydration or heat exhaustion." },
+      { id:'C3', text:'He had a panic attack triggered by recent stress.', best:false,
+        analysis:"S2 and S3 are sustained physiological changes over weeks and hard to attribute to a single acute anxiety episode. His stressful new job (S4) is Non-Trace Data, not a trace this rival explains." },
+    ],
+  },
+  {
+    id: 'everyday',
+    tab: "Maya's Apartment",
+    domain: 'Everyday Life',
+    title: "Maya's Apartment",
+    narrative: "Maya unlocks her front door after work and stops in her tracks: drawers are open, items are scattered across the floor, and her cat is cowering under the bed. Her roommate's rabbit is loose in the living room, but strangely, her laptop and jewelry are sitting untouched on the desk. The front door was unlocked but shows no damage. After taking stock of the scene, Maya concluded that the rabbit had escaped its enclosure and was responsible for the whole mess.",
+    iq: 'What caused the disarray in the apartment?',
+    support: [
+      { id:'S1', text:'Maya came home to find her apartment in disarray: drawers open, items scattered.', type:'TD', ctd:true,
+        expl:"Correct: this is Trace Data (Central). All three rivals must explain what caused the disarray in order to count as rivals. A theory that doesn't account for the mess isn't a rival at all.",
+        wrongExpl:"Not quite: this is Trace Data (Central). All three rivals must explain what caused the disarray. That's what makes it Trace Data." },
+      { id:'S2', text:'Her laptop and jewelry were untouched on the desk.', type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains why the laptop and jewelry were left untouched.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains why the valuables were untouched." },
+      { id:'S3', text:"Her roommate's rabbit was loose in the living room.", type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains how the rabbit came to be loose in the living room.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains how the rabbit ended up loose." },
+      { id:'S4', text:"Maya's cat was hiding under the bed, visibly stressed.", type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains why the cat was hiding and visibly distressed.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains the cat's distress." },
+      { id:'S5', text:'The front door was unlocked but undamaged.', type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains why the door was unlocked but showed no signs of forced entry.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains the unlocked, undamaged door." },
+      { id:'S6', text:"The rabbit's enclosure has a latch known to pop open.", type:'NTD', ctd:false,
+        expl:"Correct: this is Non-Trace Data. None of the rivals would be expected to explain why the latch on the enclosure is faulty, which is not the sort of thing that gets explained in this argument.",
+        wrongExpl:"Not quite: this is Non-Trace Data. None of the rivals would be expected to explain why the latch is faulty, which is not the sort of thing that gets explained in this argument." },
+    ],
+    rivals: [
+      { id:'C1', text:'The rabbit escaped its enclosure and rummaged through the apartment, startling the cat.', best:true,
+        analysis:"Explains all five trace items. The rabbit being loose (S3) accounts for the disarray (S1), the untouched valuables (S2), the cat's distress (S4), and the unlocked door (S5). The faulty latch (S6) is Non-Trace Data that explains how the escape was possible." },
+      { id:'C2', text:'Someone broke in and searched the apartment.', best:false,
+        analysis:"Can explain the disarray (S1) and possibly the cat's distress (S4), but faces a serious hurdle with S2: why would a burglar ignore a laptop and jewelry? S5 is also a challenge: an unlocked, undamaged door doesn't fit a break-in." },
+      { id:'C3', text:"Maya's roommate left in a hurry and caused the mess.", best:false,
+        analysis:"Can explain the disarray (S1) and the unlocked door (S5), but faces hurdles with S3 (how did the rabbit end up loose?) and S2 (why are valuables scattered if a person was just rushing out?)" },
+    ],
+  },
+  {
+    id: 'historical',
+    tab: 'The Mass Burial',
+    domain: 'Scientific & Historical',
+    title: 'The Mass Burial',
+    narrative: 'Archaeologists excavating a site at the edge of a medieval village uncover a mass grave containing over 200 skeletons, dating from a single decade in the early 14th century. The bones tell a disturbing story: widespread malnutrition, evidence of sword wounds on some individuals, and pollen samples pointing to prolonged crop failure. The village sat on a major trade route. Three rival theories compete to explain what happened. After weighing the physical and environmental evidence, the research team concluded that famine, possibly compounded by disease, was the primary cause of death.',
+    iq: 'What caused the mass deaths at this site?',
+    support: [
+      { id:'S1', text:'Archaeologists discovered a mass burial site with over 200 skeletons at the edge of a medieval village.', type:'TD', ctd:true,
+        expl:"Correct: this is Trace Data (Central). All three rivals must explain what caused the mass deaths in order to count as rivals. A theory that doesn't account for the deaths isn't a rival at all.",
+        wrongExpl:"Not quite: this is Trace Data (Central). All three rivals must explain the mass deaths. That's what makes it Trace Data." },
+      { id:'S2', text:'Many skeletons show signs of malnutrition.', type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains the widespread signs of malnutrition.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains the malnutrition." },
+      { id:'S3', text:'Carbon dating places all the deaths within a single decade in the early 14th century.', type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains why the deaths were concentrated within a single decade.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains the concentrated timeline." },
+      { id:'S4', text:'Pollen samples from the site indicate a prolonged period of crop failure.', type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains the physical evidence of prolonged crop failure.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains the crop failure evidence." },
+      { id:'S5', text:'Several skeletons show trauma consistent with sword wounds.', type:'TD', ctd:false,
+        expl:"Correct: this is Trace Data. At least one rival explains the sword wound trauma.",
+        wrongExpl:"Not quite: this is Trace Data. At least one rival explains the sword wound trauma." },
+      { id:'S6', text:'The village was located on a major trade route.', type:'NTD', ctd:false,
+        expl:"Correct: this is Non-Trace Data. None of the rivals would be expected to explain why the village was located on a major trade route, which is not the sort of thing that gets explained in this argument.",
+        wrongExpl:"Not quite: this is Non-Trace Data. None of the rivals would be expected to explain why the village was on a trade route, which is not the sort of thing that gets explained in this argument." },
+    ],
+    rivals: [
+      { id:'C1', text:'The deaths resulted primarily from famine, possibly compounded by disease.', best:true,
+        analysis:"Explains S2 (malnutrition), S3 (concentrated timeline), and S4 (crop failure) most directly. S5 (sword wounds) is a hurdle, but famine conditions often coincide with raiding, and it can be accommodated." },
+      { id:'C2', text:'The village was raided or attacked, and its inhabitants were killed.', best:false,
+        analysis:"S5 (sword wounds) is strong support. But S2 (malnutrition) and S4 (crop failure) are serious hurdles: raids don't explain why the victims were already starving." },
+      { id:'C3', text:'A plague epidemic swept through the village.', best:false,
+        analysis:"Explains S3 (concentrated deaths) reasonably. But faces hurdles with S2 (malnutrition) and S4 (crop failure), which point toward famine. S5 (sword wounds) is also difficult to explain with a plague theory." },
+    ],
+  },
+];
+
+function App() {
+  useEffect(() => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Nunito:wght@400;500;600;700;800&display=swap';
+    document.head.appendChild(link);
+  }, []);
+
+  const [learned, setLearned] = useState(false);
+  const [si, setSi]           = useState(0);
+  const [phase, setPhase]     = useState(0); // 0=Identify, 1=Connect
+  const [cl, setCl]           = useState({});
+  const sc      = SCENARIOS[si];
+  const allDone = sc.support.every(s => cl[s.id]);
+
+  useEffect(() => { setCl({}); setPhase(0); }, [si]);
+
+  const globalStyles = `
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    button{font-family:inherit}
+    :focus-visible{outline:3px solid ${R};outline-offset:3px;border-radius:4px}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    select{font-family:inherit;cursor:pointer}
+  `;
+
+  // ── One-time Learn screen ──
+  if (!learned) {
+    return (
+      <div style={{ fontFamily:SANS, background:'#fdfcfb', minHeight:'100vh' }}>
+        <style>{globalStyles}</style>
+        <header style={{ background:BK, padding:'1.5rem 1.5rem' }} role="banner">
+          <div style={{ maxWidth:900, margin:'0 auto' }}>
+            <h1 style={{ fontFamily:SERIF, fontSize:'clamp(1.4rem,4vw,2rem)', color:G, lineHeight:1.2 }}>
+              Trace Data Explorer
+            </h1>
+            <span style={{ fontSize:'0.82rem', color:SV, fontWeight:500 }}>PHIL 200 · Critical Thinking</span>
+          </div>
+        </header>
+        <main style={{ maxWidth:900, margin:'0 auto', padding:'2rem 1.25rem' }}>
+          <LearnPhase onNext={() => setLearned(true)} />
+        </main>
+      </div>
+    );
+  }
+
+  // ── Main app (scenario tabs + Identify / Connect) ──
+  return (
+    <div style={{ fontFamily:SANS, background:'#fdfcfb', minHeight:'100vh' }}>
+      <style>{globalStyles}</style>
+
+      <header style={{ background:BK, padding:'1.5rem 1.5rem 0' }} role="banner">
+        <div style={{ maxWidth:900, margin:'0 auto' }}>
+          <div style={{ display:'flex', alignItems:'baseline', gap:'0.75rem', flexWrap:'wrap', marginBottom:'0.15rem' }}>
+            <h1 style={{ fontFamily:SERIF, fontSize:'clamp(1.4rem,4vw,2rem)', color:G, lineHeight:1.2 }}>
+              Trace Data Explorer
+            </h1>
+            <span style={{ fontSize:'0.82rem', color:SV, fontWeight:500 }}>PHIL 200 · Critical Thinking</span>
+          </div>
+          <nav aria-label="Select a scenario" role="tablist"
+            style={{ display:'flex', gap:'0.15rem', overflowX:'auto', marginTop:'1rem' }}>
+            {SCENARIOS.map((s,i) => (
+              <button key={s.id} role="tab" aria-selected={si===i} aria-controls="phase-panel"
+                onClick={() => setSi(i)}
+                style={{
+                  background: si===i ? 'rgba(254,209,132,0.1)' : 'transparent',
+                  border:'none', borderBottom: si===i ? `3px solid ${G}` : '3px solid transparent',
+                  borderRadius:'4px 4px 0 0', color: si===i ? G : SV,
+                  cursor:'pointer', padding:'0.55rem 0.85rem',
+                  fontWeight:700, fontSize:'0.82rem', whiteSpace:'nowrap',
+                  transition:'color 0.15s,border-color 0.15s',
+                }}>
+                {s.tab}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      <div style={{ background:'#fff', borderBottom:`2px solid ${SL}` }}>
+        <nav aria-label="Activity phases"
+          style={{ maxWidth:900, margin:'0 auto', padding:'0 1.5rem', display:'flex' }}>
+          {['Identify','Connect'].map((label,i) => {
+            const active=phase===i, done=phase>i, locked=i===1&&!allDone&&phase<1;
+            return (
+              <button key={label} aria-current={active?'step':undefined}
+                aria-label={`Step ${i+1}: ${label}${done?' (completed)':''}${locked?' (complete Identify first)':''}`}
+                aria-disabled={locked} onClick={() => !locked&&setPhase(i)}
+                style={{
+                  background:'transparent', border:'none',
+                  borderBottom: active ? `3px solid ${R}` : '3px solid transparent',
+                  marginBottom:-2, padding:'0.8rem 1rem',
+                  display:'flex', alignItems:'center', gap:'0.4rem',
+                  fontWeight:700, fontSize:'0.875rem',
+                  color: active ? R : done ? GRN : SV,
+                  cursor: locked ? 'default' : 'pointer', opacity: locked ? 0.45 : 1,
+                  transition:'color 0.15s',
+                }}>
+                <span aria-hidden="true" style={{
+                  width:22, height:22, borderRadius:'50%', flexShrink:0,
+                  display:'flex', alignItems:'center', justifyContent:'center',
+                  fontSize:'0.7rem', fontWeight:800,
+                  background: active ? R : done ? GRN : SL,
+                  color: (active||done) ? '#fff' : SV,
+                }}>{done?'✓':i+1}</span>
+                {label}
+              </button>
+            );
+          })}
+          <button onClick={() => setLearned(false)}
+            aria-label="Return to concept introduction"
+            style={{
+              marginLeft:'auto', background:'transparent', border:'none',
+              padding:'0.8rem 0.75rem', fontSize:'0.8rem', fontWeight:600,
+              color:SV, cursor:'pointer', whiteSpace:'nowrap',
+              transition:'color 0.15s',
+            }}
+            onMouseEnter={e => e.currentTarget.style.color=G}
+            onMouseLeave={e => e.currentTarget.style.color=SV}>
+            ← Concept intro
+          </button>
+        </nav>
+      </div>
+
+      <main id="phase-panel" role="main" style={{ maxWidth:900, margin:'0 auto', padding:'2rem 1.25rem' }}>
+        {phase===0 && <IdentifyPhase sc={sc} cl={cl} setCl={setCl} allDone={allDone} onNext={() => setPhase(1)} />}
+        {phase===1 && <ConnectPhase  sc={sc} />}
+      </main>
+    </div>
+  );
+}
+
+// ── Learn ─────────────────────────────────────────────────────────────────────
+function LearnPhase({ onNext }) {
+  return (
+    <div>
+      <div style={{ background:'#fff', borderRadius:12, padding:'1.75rem', border:`1px solid ${SL}`, marginBottom:'1.5rem' }}>
+        <h2 style={{ fontFamily:SERIF, fontSize:'1.55rem', color:R, marginBottom:'1rem' }}>What Is Trace Data?</h2>
+
+        <p style={{ lineHeight:1.75, marginBottom:'1rem', color:'#222', fontSize:'1rem' }}>
+          In a <strong>diagnostic argument</strong>, we're trying to figure out what happened or what's going on.
+          Some items of support are <strong>Trace Data</strong>. These are the clues, symptoms, and traces that
+          the rival conclusions are expected to explain. The key question to ask about any item of support is:
+        </p>
+        <Callout accent={R} bg="#fff8f8" textColor="#6b0000">
+          <em>Do any of the rival conclusions explain this?</em>
+        </Callout>
+        <p style={{ lineHeight:1.75, margin:'1rem 0', color:'#222', fontSize:'1rem' }}>
+          If the rivals <em>would</em> explain it, it's <strong>Trace Data</strong>.
+          If it's not the sort of thing any rival would explain, it's <strong>Non-Trace Data</strong>.
+        </p>
+
+        <hr style={{ border:'none', borderTop:`1px solid ${SL}`, margin:'1.25rem 0' }} />
+        <h3 style={{ fontFamily:SERIF, fontSize:'1.15rem', marginBottom:'0.6rem' }}>Non-Trace Data</h3>
+
+        <p style={{ lineHeight:1.75, marginBottom:'0.75rem', color:'#222', fontSize:'1rem' }}>
+          Some items of support are not the kind of thing any rival in this argument would explain. These are <strong>Non-Trace Data (NTD)</strong>.
+          It's not that the rivals fail to explain them; it's that explaining them simply isn't part of their job here.
+        </p>
+        <Callout accent={SV} bg={SL} textColor="#444">
+          <strong>Non-Trace Data (NTD)</strong>: not the sort of thing that gets explained in this argument.
+        </Callout>
+
+        <p style={{ lineHeight:1.75, marginTop:'1rem', color:'#222', fontSize:'1rem' }}>
+          Your task is to identify which items are <strong>Trace Data</strong> and
+          which are <strong>Non-Trace Data</strong>. Ask: <em>would a rival be expected to explain this?</em>
+        </p>
+      </div>
+
+      <Btn onClick={onNext} label="Choose a Scenario →" />
+    </div>
+  );
+}
+
+// ── Identify ──────────────────────────────────────────────────────────────────
+function IdentifyPhase({ sc, cl, setCl, allDone, onNext }) {
+  const [narOpen, setNarOpen] = useState(false);
+  const done  = Object.keys(cl).length;
+  const total = sc.support.length;
+  const pct   = Math.round((done/total)*100);
+
+  return (
+    <div>
+      <h2 style={{ fontFamily:SERIF, fontSize:'1.5rem', color:R, marginBottom:'0.4rem' }}>Identify the Trace Data</h2>
+      <p style={{ lineHeight:1.7, color:'#444', marginBottom:'1.25rem', fontSize:'1rem' }}>
+        For each item of support, decide whether it is <strong>Trace Data</strong> or <strong>Non-Trace Data</strong>.
+        Ask: <em>would a rival be expected to explain this?</em>
+      </p>
+
+      {/* Collapsible narrative */}
+      <div style={{ border:`1px solid ${SL}`, borderRadius:10, marginBottom:'1.25rem', overflow:'hidden' }}>
+        <button
+          aria-expanded={narOpen}
+          aria-controls="identify-narrative"
+          onClick={() => setNarOpen(o => !o)}
+          style={{
+            width:'100%', background: narOpen ? BK : SL, border:'none', cursor:'pointer',
+            padding:'0.65rem 1rem', display:'flex', alignItems:'center', justifyContent:'space-between', gap:'1rem',
+            transition:'background 0.15s',
+          }}>
+          <span style={{ fontSize:'0.78rem', fontWeight:700, color: narOpen ? G : '#555' }}>
+            Scenario: {sc.title}
+          </span>
+          <span aria-hidden="true" style={{ color: narOpen ? SV : '#888', fontSize:'0.9rem', flexShrink:0, transition:'transform 0.2s', transform: narOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+            ▾
+          </span>
+        </button>
+        {narOpen && (
+          <div id="identify-narrative" style={{ background:'#111', padding:'0.9rem 1rem' }}>
+            <p style={{ fontSize:'0.9rem', lineHeight:1.7, color:SV, margin:0 }}>{sc.narrative}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Progress */}
+      <div aria-label={`${done} of ${total} items classified`} style={{ marginBottom:'1.25rem' }}>
+        <p style={{ fontSize:'0.85rem', color:'#666', fontWeight:600, marginBottom:'0.4rem' }}>
+          {done} of {total} items classified
+        </p>
+        <div role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
+          aria-label="Classification progress"
+          style={{ background:SL, borderRadius:99, height:8, overflow:'hidden' }}>
+          <div style={{ width:`${pct}%`, height:'100%', background:R, borderRadius:99, transition:'width 0.3s ease' }} />
+        </div>
+      </div>
+
+      {/* IQ */}
+      <div style={{ background:BK, borderRadius:10, padding:'0.85rem 1.25rem', marginBottom:'1rem', display:'flex', alignItems:'center', gap:'1rem', flexWrap:'wrap' }}>
+        <span style={{ fontSize:'0.7rem', fontWeight:800, textTransform:'uppercase', letterSpacing:'0.09em', color:SV, whiteSpace:'nowrap' }}>
+          Implicit Question
+        </span>
+        <span style={{ fontFamily:SERIF, fontSize:'1.05rem', color:G }}>{sc.iq}</span>
+      </div>
+
+      {/* Support items */}
+      <div style={{ border:`1px solid ${SL}`, borderRadius:10, overflow:'hidden', marginBottom:'1.25rem' }}>
+        <div style={{ background:SL, padding:'0.5rem 1rem', fontSize:'0.72rem', fontWeight:800, textTransform:'uppercase', letterSpacing:'0.08em', color:'#666' }}>
+          Items of Support
+        </div>
+        {sc.support.map((item, idx) => {
+          const choice  = cl[item.id];
+          const correct = choice===item.type;
+          const rowBg   = !choice ? (idx%2===0 ? '#fff' : '#fafafa')
+                          : correct ? (item.type==='TD' ? '#fff8f8' : '#fffbef')
+                          : '#fff5f5';
+
+          // select border/text color based on state
+          const selColor = !choice ? '#aaa'
+                         : correct ? (item.type==='TD' ? R : GD)
+                         : '#e55';
+
+          return (
+            <div key={item.id} style={{ borderTop:idx>0?`1px solid ${SL}`:'none', background:rowBg, transition:'background 0.2s' }}>
+              <div style={{ display:'grid', gridTemplateColumns:'2.5rem 1fr auto', alignItems:'center', padding:'0.6rem 0.75rem', gap:'0' }}>
+                {/* SX label */}
+                <span style={{ fontWeight:800, fontSize:'0.78rem', color:item.ctd?R:'#777', paddingTop:'0.05rem' }}>
+                  {item.id}
+                </span>
+                {/* Support text */}
+                <p style={{ fontSize:'0.9rem', lineHeight:1.6, color:'#222', margin:0, paddingRight:'0.75rem' }}>
+                  {item.text}
+                </p>
+                {/* Compact dropdown */}
+                <div style={{ flexShrink:0 }}>
+                  <label className="sr-only" htmlFor={`sel-${item.id}`}>Classify {item.id}</label>
+                  <select
+                    id={`sel-${item.id}`}
+                    value={choice||''}
+                    onChange={e => e.target.value && setCl(p => ({...p,[item.id]:e.target.value}))}
+                    aria-label={`Classify ${item.id}: ${item.text}`}
+                    style={{
+                      fontSize:'0.775rem', fontWeight:700, padding:'0.3rem 0.5rem',
+                      borderRadius:5, border:`2px solid ${selColor}`,
+                      background: !choice ? '#fff'
+                                 : correct ? (item.type==='TD' ? '#fff8f8' : '#fffbef')
+                                 : '#fff5f5',
+                      color: selColor,
+                      minWidth:'130px', appearance:'auto',
+                      transition:'border-color 0.15s, color 0.15s',
+                    }}>
+                    <option value="" disabled>Select…</option>
+                    <option value="TD">Trace Data</option>
+                    <option value="NTD">Non-Trace Data</option>
+                  </select>
+                </div>
+              </div>
+              {/* Feedback */}
+              {choice && (
+                <div role="status" aria-live="polite"
+                  style={{
+                    margin:'0 0.75rem 0.65rem 2.5rem',
+                    padding:'0.55rem 0.85rem', borderRadius:6,
+                    fontSize:'0.875rem', lineHeight:1.65, fontWeight:600,
+                    ...(correct
+                      ? item.type==='TD'
+                        ? { background:GRL, color:GRN, border:`1px solid #a8d5a8` }
+                        : { background:'#fffbef', color:GD, border:`1px solid #e8d070` }
+                      : { background:'#fff0f0', color:'#8b0000', border:`1px solid #ffb3b3` }
+                    )
+                  }}>
+                  {correct ? `✓ ${item.expl}` : `✗ ${item.wrongExpl}`}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Rivals reference */}
+      <div style={{ border:`1px solid ${SL}`, borderRadius:10, overflow:'hidden', marginBottom:'1.5rem' }}>
+        <div style={{ background:SL, padding:'0.5rem 1rem', fontSize:'0.72rem', fontWeight:800, textTransform:'uppercase', letterSpacing:'0.08em', color:'#666' }}>
+          Rival Conclusions (for reference)
+        </div>
+        {sc.rivals.map((r,idx) => (
+          <div key={r.id} style={{
+            borderTop:idx>0?`1px solid ${SL}`:'none',
+            padding:'0.6rem 0.75rem',
+            display:'grid', gridTemplateColumns:'2.5rem 1fr',
+            background:idx%2===0?'#fff':'#fafafa',
+          }}>
+            <span style={{ fontWeight:800, fontSize:'0.78rem', color:SV }}>{r.id}</span>
+            <p style={{ fontSize:'0.875rem', lineHeight:1.6, color:'#333', margin:0 }}>{r.text}</p>
+          </div>
+        ))}
+      </div>
+
+      {allDone && (
+        <div style={{ marginTop:'1.5rem', textAlign:'center' }}>
+          <p style={{ fontSize:'1rem', fontWeight:700, color:GRN, marginBottom:'1rem' }}>
+            All items classified. Ready to see the full argument with analysis?
+          </p>
+          <Btn onClick={onNext} label="See the Full Argument →" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Connect ───────────────────────────────────────────────────────────────────
+function ConnectPhase({ sc }) {
+  const [narOpen, setNarOpen] = useState(false);
+  return (
+    <div>
+      <h2 style={{ fontFamily:SERIF, fontSize:'1.5rem', color:R, marginBottom:'0.4rem' }}>The Full Argument</h2>
+      <p style={{ lineHeight:1.7, color:'#444', marginBottom:'1.25rem', fontSize:'1rem' }}>
+        Here is the complete schematized argument for <strong>{sc.title}</strong>.
+        Trace Data is marked in red: these are the clues the rivals must explain.
+        Non-Trace Data is marked in gold: not the sort of thing any rival explains here.
+      </p>
+
+      {/* Collapsible narrative */}
+      <div style={{ border:`1px solid ${SL}`, borderRadius:10, marginBottom:'1.25rem', overflow:'hidden' }}>
+        <button
+          aria-expanded={narOpen}
+          aria-controls="connect-narrative"
+          onClick={() => setNarOpen(o => !o)}
+          style={{
+            width:'100%', background: narOpen ? BK : SL, border:'none', cursor:'pointer',
+            padding:'0.65rem 1rem', display:'flex', alignItems:'center', justifyContent:'space-between', gap:'1rem',
+            transition:'background 0.15s',
+          }}>
+          <span style={{ fontSize:'0.78rem', fontWeight:700, color: narOpen ? G : '#555' }}>
+            Scenario: {sc.title}
+          </span>
+          <span aria-hidden="true" style={{ color: narOpen ? SV : '#888', fontSize:'0.9rem', flexShrink:0, transition:'transform 0.2s', transform: narOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+            ▾
+          </span>
+        </button>
+        {narOpen && (
+          <div id="connect-narrative" style={{ background:'#111', padding:'0.9rem 1rem' }}>
+            <p style={{ fontSize:'0.9rem', lineHeight:1.7, color:SV, margin:0 }}>{sc.narrative}</p>
+          </div>
+        )}
+      </div>
+
+      {/* IQ */}
+      <div style={{ background:BK, borderRadius:10, padding:'0.85rem 1.25rem', marginBottom:'1rem', display:'flex', alignItems:'center', gap:'1rem', flexWrap:'wrap' }}>
+        <span style={{ fontSize:'0.7rem', fontWeight:800, textTransform:'uppercase', letterSpacing:'0.09em', color:SV, whiteSpace:'nowrap' }}>
+          Implicit Question
+        </span>
+        <span style={{ fontFamily:SERIF, fontSize:'1.05rem', color:G }}>{sc.iq}</span>
+      </div>
+
+      {/* Support */}
+      <div style={{ border:`1px solid ${SL}`, borderRadius:10, overflow:'hidden', marginBottom:'1rem' }}>
+        <div style={{ background:SL, padding:'0.5rem 1rem', fontSize:'0.72rem', fontWeight:800, textTransform:'uppercase', letterSpacing:'0.08em', color:'#666' }}>
+          Items of Support
+        </div>
+        {sc.support.map((item,idx) => (
+          <div key={item.id} style={{
+            borderTop:idx>0?`1px solid ${SL}`:'none',
+            padding:'0.65rem 0.75rem',
+            display:'grid', gridTemplateColumns:'2.5rem auto 1fr',
+            alignItems:'start',
+            background:item.type==='TD'?'#fff8f8':'#fffbef',
+          }}>
+            <span style={{ fontWeight:800, fontSize:'0.78rem', paddingTop:'0.15rem', color:item.ctd?R:'#666' }}>{item.id}</span>
+            <span aria-label={item.type==='TD'?'Trace Data':'Non-Trace Data'}
+              style={{
+                fontSize:'0.65rem', fontWeight:800, textTransform:'uppercase', letterSpacing:'0.06em',
+                padding:'0.2rem 0.45rem', borderRadius:4, whiteSpace:'nowrap', flexShrink:0,
+                marginRight:'0.65rem', marginTop:'0.1rem',
+                background:item.type==='TD'?R:G, color:item.type==='TD'?'#fff':BK,
+              }}>
+              {item.type}
+            </span>
+            <p style={{ fontSize:'0.9rem', lineHeight:1.6, color:'#222', margin:0 }}>{item.text}</p>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ textAlign:'center', margin:'0.4rem 0 0.9rem', fontSize:'0.72rem', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', color:SV }}>
+        rivals compete to explain the Trace Data
+      </div>
+
+      {/* Rivals */}
+      <div style={{ border:`1px solid ${SL}`, borderRadius:10, overflow:'hidden', marginBottom:'1.5rem' }}>
+        <div style={{ background:SL, padding:'0.5rem 1rem', fontSize:'0.72rem', fontWeight:800, textTransform:'uppercase', letterSpacing:'0.08em', color:'#666' }}>
+          Rival Conclusions
+        </div>
+        {sc.rivals.map((r,idx) => (
+          <div key={r.id} style={{
+            borderTop:idx>0?`1px solid ${SL}`:'none',
+            padding:'0.8rem 0.75rem',
+            display:'grid', gridTemplateColumns:'2.5rem 1fr',
+            background:r.best?'#fff8f8':(idx%2===0?'#fff':'#fafafa'),
+            borderLeft:r.best?`4px solid ${R}`:'4px solid transparent',
+          }}>
+            <div>
+              <span style={{ fontWeight:800, fontSize:'0.78rem', color:r.best?R:SV, display:'block' }}>{r.id}</span>
+              {r.best && (
+                <span style={{
+                  display:'inline-block', marginTop:'0.25rem',
+                  background:R, color:'#fff', fontSize:'0.6rem', fontWeight:800,
+                  textTransform:'uppercase', letterSpacing:'0.05em', padding:'0.15rem 0.4rem', borderRadius:3,
+                }}>Best</span>
+              )}
+            </div>
+            <div>
+              <p style={{ fontSize:'0.9rem', lineHeight:1.6, color:'#222', marginBottom:'0.4rem', fontWeight:600 }}>{r.text}</p>
+              <p style={{ fontSize:'0.835rem', lineHeight:1.6, color:'#555', margin:0 }}>{r.analysis}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Callout accent={G} bg="#fff8ed" textColor={GD}>
+        <strong>Key principle:</strong> Trace Data items are the clues rivals must explain.
+        The more easily a rival explains <em>more</em> of the Trace Data, the stronger its position.
+        Non-Trace Data is not the sort of thing any rival in this argument would be expected to explain.
+      </Callout>
+    </div>
+  );
+}
+
+// ── Shared ────────────────────────────────────────────────────────────────────
+function Callout({ accent, bg, textColor, children }) {
+  return (
+    <div role="note" style={{
+      background:bg, borderLeft:`4px solid ${accent}`,
+      padding:'0.9rem 1.1rem', borderRadius:'0 8px 8px 0',
+      fontSize:'0.95rem', lineHeight:1.65, color:textColor, margin:'0.5rem 0',
+    }}>
+      {children}
+    </div>
+  );
+}
+
+function Btn({ onClick, label }) {
+  const [hov, setHov] = useState(false);
+  return (
+    <button onClick={onClick} onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
+      style={{ background:hov?RD:R, color:'#fff', border:'none', padding:'0.75rem 1.75rem', fontWeight:800, fontSize:'1rem', borderRadius:8, cursor:'pointer', transition:'background 0.15s' }}>
+      {label}
+    </button>
+  );
+}
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
